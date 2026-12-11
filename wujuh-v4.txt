@@ -1,0 +1,618 @@
+{
+ "source": {
+  "title": "نزهة الأعين النواظر في علم الوجوه والنظائر",
+  "author": "ابن الجوزي (ت 597هـ)",
+  "edition": "تحقيق محمد عبد الكريم كاظم الراضي، مؤسسة الرسالة، بيروت، 1984",
+  "online": "https://shamela.ws/book/6334",
+  "note": "الأبواب مأخوذة من فهرس الكتاب على المكتبة الشاملة. ما فيه wujuh مقروء من نص الكتاب. وما بلا wujuh فروابطه فقط."
+ },
+ "entries": [
+  {
+   "id": "khawf",
+   "headword": "الخوف",
+   "aliases": [
+    "خوف",
+    "خاف",
+    "يخاف",
+    "تخاف",
+    "تخافوا",
+    "يخافون",
+    "خافوا",
+    "خفتم",
+    "خيفة",
+    "الخوف",
+    "خائف",
+    "مخاوف"
+   ],
+   "shamela": 199,
+   "printed_page": 279,
+   "note": "يفرّق المؤلف بين الخوف والحزن: الخوف يتعلق بما يُنتظر في المستقبل، والحزن يتعلق بما فات.",
+   "wujuh": [
+    {
+     "label": "الخوف نفسه، أي الشعور",
+     "surahs": [
+      "آل عمران",
+      "الأعراف",
+      "السجدة"
+     ]
+    },
+    {
+     "label": "العلم",
+     "surahs": [
+      "البقرة",
+      "النساء",
+      "الأنعام"
+     ]
+    },
+    {
+     "label": "الظن",
+     "surahs": [
+      "البقرة"
+     ]
+    },
+    {
+     "label": "القتال",
+     "surahs": [
+      "الأحزاب"
+     ]
+    },
+    {
+     "label": "النكبة تصيب المسلمين من قتل أو هزيمة",
+     "surahs": []
+    }
+   ],
+   "read_from_text": true
+  },
+  {
+   "id": "b11",
+   "headword": "الأسف",
+   "aliases": [
+    "أسف",
+    "أسفا",
+    "الأسف"
+   ],
+   "shamela": 11,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b9",
+   "headword": "الاستغفار",
+   "aliases": [
+    "استغفر",
+    "تستغفرون",
+    "استغفروا",
+    "استغفار",
+    "الاستغفار",
+    "يستغفرون"
+   ],
+   "shamela": 9,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b109",
+   "headword": "البلاء",
+   "aliases": [
+    "بلاء",
+    "ابتلاء",
+    "نبلونكم",
+    "بلوناهم",
+    "ليبلوكم",
+    "البلاء",
+    "ابتلى"
+   ],
+   "shamela": 109,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b139",
+   "headword": "التقوى",
+   "aliases": [
+    "تقوى",
+    "اتقوا",
+    "يتق",
+    "متقين",
+    "التقوى",
+    "تتقون"
+   ],
+   "shamela": 139,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b145",
+   "headword": "الثقل",
+   "aliases": [
+    "ثقل",
+    "أثقال",
+    "الثقل",
+    "ثقيل",
+    "تثاقلتم"
+   ],
+   "shamela": 145,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b158",
+   "headword": "الحرج",
+   "aliases": [
+    "حرج",
+    "الحرج",
+    "حرجا"
+   ],
+   "shamela": 158,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b194",
+   "headword": "الخزي",
+   "aliases": [
+    "خزي",
+    "الخزي",
+    "تخزني",
+    "يخزي",
+    "خزيا"
+   ],
+   "shamela": 194,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b196",
+   "headword": "الخشوع",
+   "aliases": [
+    "خشوع",
+    "خاشعون",
+    "خاشعين",
+    "الخشوع",
+    "خاشعا"
+   ],
+   "shamela": 196,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b212",
+   "headword": "الدعاء",
+   "aliases": [
+    "دعاء",
+    "ادعوني",
+    "دعوتم",
+    "يدعون",
+    "الدعاء",
+    "ادعوا"
+   ],
+   "shamela": 212,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b220",
+   "headword": "الذل",
+   "aliases": [
+    "ذل",
+    "ذلة",
+    "الذل",
+    "أذلة",
+    "يذل"
+   ],
+   "shamela": 220,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b221",
+   "headword": "الذكر",
+   "aliases": [
+    "ذكر",
+    "اذكروني",
+    "اذكروا",
+    "الذكر",
+    "ذكرا",
+    "يذكرون"
+   ],
+   "shamela": 221,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b227",
+   "headword": "الرجاء",
+   "aliases": [
+    "رجاء",
+    "يرجو",
+    "يرجون",
+    "ترجون",
+    "الرجاء"
+   ],
+   "shamela": 227,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b232",
+   "headword": "الريب",
+   "aliases": [
+    "ريب",
+    "الريب",
+    "ارتابوا",
+    "مريب"
+   ],
+   "shamela": 232,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b244",
+   "headword": "الرزق",
+   "aliases": [
+    "رزق",
+    "يرزق",
+    "رزقا",
+    "الرزق",
+    "رزقناكم",
+    "يرزقكم"
+   ],
+   "shamela": 244,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b251",
+   "headword": "الرحمة",
+   "aliases": [
+    "رحمة",
+    "رحمت",
+    "الرحمة",
+    "يرحم",
+    "ترحمون"
+   ],
+   "shamela": 251,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b291",
+   "headword": "الشقاء",
+   "aliases": [
+    "شقاء",
+    "شقي",
+    "تشقى",
+    "الشقاء",
+    "أشقياء"
+   ],
+   "shamela": 291,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b307",
+   "headword": "الصبر",
+   "aliases": [
+    "صبر",
+    "اصبروا",
+    "صابرين",
+    "الصبر",
+    "يصبر",
+    "صبرا"
+   ],
+   "shamela": 307,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b323",
+   "headword": "الضر",
+   "aliases": [
+    "ضر",
+    "الضر",
+    "ضرا",
+    "ضراء",
+    "الضراء"
+   ],
+   "shamela": 323,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b326",
+   "headword": "الضلال",
+   "aliases": [
+    "ضلال",
+    "ضل",
+    "الضلال",
+    "ضالين",
+    "يضل"
+   ],
+   "shamela": 326,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b344",
+   "headword": "الظن",
+   "aliases": [
+    "ظن",
+    "الظن",
+    "يظنون",
+    "ظنوا",
+    "تظنون",
+    "ظنا",
+    "ظننتم"
+   ],
+   "shamela": 344,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b346",
+   "headword": "الظلم",
+   "aliases": [
+    "ظلم",
+    "ظلموا",
+    "الظلم",
+    "ظالمين",
+    "يظلمون"
+   ],
+   "shamela": 346,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b356",
+   "headword": "العفو",
+   "aliases": [
+    "عفو",
+    "عفا",
+    "اعف",
+    "العفو",
+    "يعفو",
+    "عفوا"
+   ],
+   "shamela": 356,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b374",
+   "headword": "الغم",
+   "aliases": [
+    "غم",
+    "غما",
+    "الغم"
+   ],
+   "shamela": 374,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b397",
+   "headword": "الفتنة",
+   "aliases": [
+    "فتنة",
+    "الفتنة",
+    "فتنا",
+    "يفتنون",
+    "فتناك"
+   ],
+   "shamela": 397,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b402",
+   "headword": "القلب",
+   "aliases": [
+    "قلب",
+    "قلوب",
+    "القلب",
+    "قلوبهم",
+    "قلبه"
+   ],
+   "shamela": 402,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b499",
+   "headword": "النسيان",
+   "aliases": [
+    "نسيان",
+    "نسي",
+    "نسوا",
+    "النسيان",
+    "ننساها",
+    "تنسى"
+   ],
+   "shamela": 499,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b514",
+   "headword": "النفس",
+   "aliases": [
+    "نفس",
+    "النفس",
+    "أنفسكم",
+    "نفسا",
+    "نفوس"
+   ],
+   "shamela": 514,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b517",
+   "headword": "النعمة",
+   "aliases": [
+    "نعمة",
+    "النعمة",
+    "نعمت",
+    "أنعمت"
+   ],
+   "shamela": 517,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b527",
+   "headword": "الوكيل",
+   "aliases": [
+    "وكيل",
+    "توكل",
+    "الوكيل",
+    "يتوكل",
+    "توكلت",
+    "توكلوا"
+   ],
+   "shamela": 527,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b545",
+   "headword": "الهدى",
+   "aliases": [
+    "هدى",
+    "الهدى",
+    "يهدي",
+    "اهدنا",
+    "هداية"
+   ],
+   "shamela": 545,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b553",
+   "headword": "اليأس",
+   "aliases": [
+    "يأس",
+    "ييأس",
+    "تيأسوا",
+    "يئس",
+    "اليأس",
+    "يئسوا",
+    "يائس"
+   ],
+   "shamela": 553,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b554",
+   "headword": "اليقين",
+   "aliases": [
+    "يقين",
+    "اليقين",
+    "يوقنون",
+    "موقنين",
+    "أيقن"
+   ],
+   "shamela": 554,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b557",
+   "headword": "الهوى",
+   "aliases": [
+    "هوى",
+    "الهوى",
+    "أهواء",
+    "هواه",
+    "هواهم",
+    "تهوى"
+   ],
+   "shamela": 557,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  },
+  {
+   "id": "b558",
+   "headword": "الهوان",
+   "aliases": [
+    "هوان",
+    "الهوان",
+    "مهين",
+    "أهان"
+   ],
+   "shamela": 558,
+   "printed_page": null,
+   "note": "",
+   "wujuh": null,
+   "read_from_text": false
+  }
+ ]
+}
