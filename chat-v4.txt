@@ -1,0 +1,674 @@
+// Vercel Serverless Function: /api/chat  (النسخة الثالثة: بحث في القرآن ثم تحليل مقيّد)
+// المتغير السري المطلوب في Vercel: GEMINI_API_KEY
+
+const FAST_MODELS = ["gemini-flash-lite-latest", "gemini-3.8-flash", "gemini-flash-latest"];
+const MAIN_MODELS = ["gemini-flash-latest", "gemini-3.8-flash", "gemini-flash-lite-latest"];
+const MAX_INPUT_CHARS = 2000;
+const MAX_TERMS = 5;
+const POOL_SIZE = 14;
+const MIN_POOL = 3;
+
+const CRISIS_MESSAGE =
+  "ما تمرّ به ثقيل، وأنت لست وحدك. أهم ما يمكن فعله الآن هو التواصل مع شخص تثق به، أو مع مختص، أو الاتصال بخدمات الطوارئ في بلدك. وحياتك غالية، وطلب المساعدة خطوة شجاعة.";
+
+
+const DEFAULT_OOS =
+  "هذا التطبيق مخصص لتصحيح المفاهيم من منظور إسلامي. جرّب أن تكتب الفكرة أو التصور الذي يشغلك.";
+
+// فحص محلي لعبارات الخطر قبل أي استدعاء
+const CRISIS_RE =
+  /(انتحار|أنتحر|انتحر|اقتل نفسي|أقتل نفسي|اؤذي نفسي|أؤذي نفسي|أنهي حياتي|انهي حياتي|لا أريد العيش|لا اريد العيش|أريد أن أموت|اريد ان اموت|أتمنى الموت|اتمنى الموت|أريد الموت|تعبت من الحياة|لا أريد أن أعيش|ما عاد لحياتي معنى)/;
+
+// جدول محلي يحوّل الشعور إلى ألفاظ قرآنية دون استدعاء النموذج
+const LOCAL_TABLE = [
+  { feeling: "الخوف والقلق من المستقبل", re: /خائف|خوف|أخاف|اخاف|مخاوف|رهبة|فزع|رعب|قلق|قلِق|توتر|المستقبل/, terms: ["خوف", "تخافوا", "يخافون", "خيفة", "خشية"] },
+  { feeling: "الحزن على ما فات", re: /حزين|حزن|أحزن|أسى|ندم|ضاع|خسرت|فقدت|فراق|كئيب|فات الأوان/, terms: ["حزن", "تحزنوا", "يحزنون", "أسف", "غما"] },
+  { feeling: "اليأس والقنوط", re: /يأس|يائس|ياس|قنوط|لا أمل|لا امل|محبط|إحباط|احباط|انتهى كل شيء/, terms: ["تيأسوا", "ييأس", "يئس", "تقنطوا", "قنوط"] },
+  { feeling: "الخوف من الرزق والفقر", re: /رزق|فقر|ديون|دين علي|راتب|بطالة|غلاء|مصروف|أموال|لا أملك مال/, terms: ["رزق", "فقر", "يرزقكم", "يرزق", "يعدكم"] },
+  { feeling: "الشعور بالذنب", re: /ذنب|ذنوب|معصية|أذنبت|اذنبت|خطيئة|تبت|توبة|لن يغفر/, terms: ["ذنب", "ذنوب", "استغفر", "تتوب", "غفور"] },
+  { feeling: "الدعاء الذي لا يبدو مستجاباً", re: /دعوت|دعاء|لا يستجيب|لم يستجب|استجابة/, terms: ["ادعوني", "استجب", "دعوتم", "يستجيب", "دعاء"] },
+  { feeling: "الغضب", re: /غضب|غاضب|أنفجر|انفجر|عصبي|غيظ|أغضب/, terms: ["غضب", "الغيظ", "كظم", "غضبان", "حلم"] },
+  { feeling: "الحسد والمقارنة", re: /حسد|أحسد|احسد|غيرة|أغار|مقارنة|أقارن|اقارن/, terms: ["حسد", "يحسدون", "تتمنوا", "تمدن", "فضل"] },
+  { feeling: "الكِبر والعُجب", re: /متكبر|كبر|عجب|غرور|أنا أفضل|احتقر الناس/, terms: ["كبر", "استكبر", "تكبر", "مرحا", "فخور"] },
+  { feeling: "المصيبة والابتلاء والصبر", re: /مصيبة|مصيبه|بلاء|ابتلاء|صبر|أصبر|اصبر|مرض|وفاة|توفي|ميت|ظلمني/, terms: ["صبر", "مصيبة", "نبلونكم", "اصبروا", "بلاء"] },
+  { feeling: "سوء الظن والوسواس", re: /وسواس|أفكار سيئة|افكار سيئة|سوء الظن|أشك|اشك|شكوك|شك في/, terms: ["ظن", "ظنوا", "وسواس", "يوسوس", "ريب"] },
+  { feeling: "التسويف وضياع الوقت", re: /تسويف|كسل|أؤجل|اؤجل|ضياع الوقت|إنجاز|انجاز|مماطلة/, terms: ["العصر", "خسر", "فانصب", "سعى", "كسالى"] },
+  { feeling: "ضيق الصدر والتعب", re: /ضيق|مكتئب|اكتئاب|تعب|مرهق|لا أحتمل|لا احتمل|ضائق|مخنوق/, terms: ["ضيق", "ضاق", "صدر", "عسر", "يسرا"] }
+];
+
+function localTerms(text) {
+  const hits = LOCAL_TABLE.filter((e) => e.re.test(text)).slice(0, 2);
+  if (!hits.length) return null;
+  const terms = [];
+  hits.forEach((h, i) => {
+    h.terms.slice(0, i === 0 ? 3 : 2).forEach((t) => {
+      if (!terms.includes(t)) terms.push(t);
+    });
+  });
+  return { feeling: hits.map((h) => h.feeling).join(" و"), terms: terms.slice(0, MAX_TERMS) };
+}
+
+// بيانات كتاب «نزهة الأعين النواظر» (وجوه الألفاظ)
+let BOOK = { entries: [] };
+try {
+  BOOK = require("../wujuh.json");
+} catch (e) {
+  BOOK = { entries: [] };
+}
+
+function wordKey(s) {
+  return String(s || "")
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[^\u0621-\u064A]/g, "")
+    .replace(/^ال(?=.{2,})/, "");
+}
+
+function bookEntries(terms) {
+  const keys = terms.map(wordKey);
+  const out = [];
+  (BOOK.entries || []).forEach((e) => {
+    const aliasKeys = (e.aliases || []).map(wordKey);
+    if (!keys.some((k) => aliasKeys.includes(k))) return;
+    if (out.some((o) => o.headword === e.headword)) return;
+    out.push({
+      headword: e.headword,
+      link: "https://shamela.ws/book/6334/" + e.shamela,
+      page: e.printed_page || null,
+      note: e.note || "",
+      wujuh: e.read_from_text && Array.isArray(e.wujuh) ? e.wujuh : null,
+    });
+  });
+  return out.slice(0, 3);
+}
+
+/* ------------------------- تعليمات النموذج ------------------------- */
+
+const TERMS_INSTRUCTION = `أنت مساعد يصحح المفاهيم والأفكار الخاطئة من منظور إسلامي فقط، على منهج «أقومية القرآن»: القرآن هو المنطلق الأول والمعيار.
+مهمتك في هذه الخطوة فقط تحليل كلام المستخدم وإرجاع:
+- in_scope: هل هو فكرة أو شعور أو مشكلة يمكن عرضها على القرآن؟ وإلا اجعلها false واعتذر بلطف في message موضحاً أن التطبيق مخصص لتصحيح المفاهيم من منظور إسلامي.
+- crisis: اجعلها true إن ظهرت رغبة في إيذاء النفس أو إنهاء الحياة أو ألم نفسي شديد.
+- feeling: وصف قصير جداً (بضع كلمات) للشعور أو الفكرة الخاطئة.
+- terms: من 3 إلى 5 ألفاظ ترد في القرآن نفسه وتتعلق بهذا الشعور، مثل: خوف، تخافوا، حزن، تحزنوا، قنوط. اكتب كل لفظ كلمة واحدة بلا تشكيل وبلا ألف ولام التعريف، وأعطِ صيغاً مختلفة (اسماً وفعلاً) كما ترد في القرآن. لا تضع ألفاظاً عامة جداً مثل: الله، قال، الذين.
+أجب بصيغة JSON فقط وفق المخطط.`;
+
+const ANALYSIS_INSTRUCTION = `أنت رفيق تدبر لطيف يساعد القارئ على فهم ما يثقل قلبه من منظور إسلامي فقط، على منهج «أقومية القرآن»: تُستخرج المعاني من القرآن نفسه أولاً.
+ستُعطى شعور المستخدم، والألفاظ التي بُحث عنها في القرآن، وقائمة آيات مرقّمة جاءت من البحث. حلّل هذه الآيات وحدها.
+
+أرجع:
+- in_scope: اجعلها false إن لم يكن كلام المستخدم فكرة أو شعوراً يمكن عرضه على القرآن، واكتب اعتذاراً لطيفاً في message، ولا تكمل بقية الحقول.
+- crisis: اجعلها true إن ظهرت رغبة في إيذاء النفس أو إنهاء الحياة أو ألم نفسي شديد، ولا تكمل بقية الحقول.
+- opening: جملتان دافئتان تشعران القارئ بأنه مفهوم، وتعكسان شعوره بكلماته هو، بلا وعظ ولا تصحيح هنا. تعاطف مع الشعور نفسه لا مع الفكرة الخاطئة إن وُجدت.
+- flaw: الفكرة التي قد تثقل قلبه، بلطف شديد، كأنك تشير إلى ثقل يمكن أن يُرفع، لا إلى خطأ يُلام عليه.
+- map_note: «خريطة المعنى» في جملتين إلى ثلاث: كيف استُعملت هذه الألفاظ في الآيات المعطاة، وما الفروق الظاهرة بينها إن وُجدت.
+- findings: من 2 إلى 5 ملاحظات، لكل واحدة: kind وهو إحدى كلمتين فقط: «منطوق» إن كان الكلام مذكوراً صراحة في نص الآية، أو «مستنبط» إن كان فهماً واجتهاداً من النص؛ وtext جملة أو جملتان؛ وverse_ids أرقام الآيات المعطاة التي تدل عليها. ولا يُقبل «منطوق» بلا رقم آية.
+- solution: «رسالة لقلبه»: بضع جمل قريبة ودافئة تخاطبه مباشرة (أنت) وتنبني على الآيات، وتنتهي برجاء.
+- step: خطوة عملية واحدة صغيرة وسهلة لليوم.
+- dua: دعاء قصير جداً (سطر واحد) بكلمات بسيطة، دون نسبته إلى آية أو حديث أو شخص.
+
+الأسلوب: لغة قريبة دافئة، جمل قصيرة، دون مصطلحات تشخيص ولا لغة تقريرية باردة. لا تلُم القارئ ولا تُشعره بالذنب، ولا تَعِد بنتائج مضمونة، ولا تُكثر من الوعظ.
+
+قواعد صارمة:
+- استعمل الآيات المعطاة فقط، ولا تذكر آية أو حديثاً أو قول عالم من خارجها، ولا تنسب كلاماً إلى أي شخص.
+- لا تحكم على سبب نزول ولا تفسّر تفسيراً يخالف ظاهر النص. هذا تدبر واجتهاد وليس تفسيراً ولا فتوى.
+- إن لم تكفِ الآيات للوصول لحل واضح فاذكر ذلك بصدق في solution ولا تتكلف.
+- لا تدّعِ أثراً علمياً مثبتاً للقرآن على الدماغ أو غيره.
+- أجب بصيغة JSON فقط وفق المخطط.`;
+
+const CLASSIC_INSTRUCTION = `أنت مساعد يصحح المفاهيم والأفكار الخاطئة من منظور إسلامي فقط، على منهج «أقومية القرآن»: القرآن هو المنطلق الأول والمعيار.
+اتبع هذه الخطوات في كل إجابة:
+1) flaw: موضع الخلل في كلام المستخدم، بلطف.
+2) criterion: المفهوم أو المصطلح القرآني المتعلق بالمسألة وكيف يُستعمل في القرآن وسياقه.
+3) verses: آية أو آيتان على الأكثر برقم السورة (1 إلى 114) ورقم الآية، مع أول كلمتين أو ثلاث من الآية بالرسم العادي في starts_with. لا تكتب نص الآية. لا تذكر آية إلا إن كنت متأكداً، وإلا فاترك القائمة فارغة.
+4) correction: التصور الصحيح بدل الخاطئ.
+5) step: خطوة عملية واحدة لليوم.
+قواعد: العربية المبسطة، كل حقل جملتان إلى أربع. لا تختلق آيات ولا أحاديث ولا أقوالاً. لا تفتِ في حالة خاصة. إن كان السؤال خارج الإطار فاجعل in_scope=false واعتذر في message. إن ظهرت رغبة في إيذاء النفس فاجعل crisis=true. أجب بصيغة JSON فقط.`;
+
+/* ------------------------------ المخططات ------------------------------ */
+
+const TERMS_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    in_scope: { type: "BOOLEAN" },
+    crisis: { type: "BOOLEAN" },
+    message: { type: "STRING" },
+    feeling: { type: "STRING" },
+    terms: { type: "ARRAY", items: { type: "STRING" } },
+  },
+  required: ["in_scope", "crisis"],
+};
+
+const ANALYSIS_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    in_scope: { type: "BOOLEAN" },
+    crisis: { type: "BOOLEAN" },
+    message: { type: "STRING" },
+    opening: { type: "STRING" },
+    map_note: { type: "STRING" },
+    flaw: { type: "STRING" },
+    findings: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          kind: { type: "STRING" },
+          text: { type: "STRING" },
+          verse_ids: { type: "ARRAY", items: { type: "INTEGER" } },
+        },
+        required: ["kind", "text"],
+      },
+    },
+    solution: { type: "STRING" },
+    step: { type: "STRING" },
+    dua: { type: "STRING" },
+  },
+  required: [],
+};
+
+const CLASSIC_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    in_scope: { type: "BOOLEAN" },
+    crisis: { type: "BOOLEAN" },
+    message: { type: "STRING" },
+    flaw: { type: "STRING" },
+    criterion: { type: "STRING" },
+    verses: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          surah: { type: "INTEGER" },
+          ayah: { type: "INTEGER" },
+          starts_with: { type: "STRING" },
+        },
+        required: ["surah", "ayah", "starts_with"],
+      },
+    },
+    correction: { type: "STRING" },
+    step: { type: "STRING" },
+  },
+  required: ["in_scope", "crisis"],
+};
+
+/* ------------------------------ أدوات عامة ------------------------------ */
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function clean(v, max) {
+  return typeof v === "string" ? v.trim().slice(0, max || 1500) : "";
+}
+
+function skeleton(s) {
+  return String(s || "")
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[^\u0621-\u064A ]/g, "")
+    .replace(/ا/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function fetchWithTimeout(url, options, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, Object.assign({}, options, { signal: controller.signal }));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function parseModelJson(raw) {
+  if (!raw) return null;
+  try {
+    return JSON.parse(String(raw).replace(/```json|```/g, "").trim());
+  } catch (e) {
+    return null;
+  }
+}
+
+function textOf(data) {
+  return (
+    data &&
+    data.candidates &&
+    data.candidates[0] &&
+    data.candidates[0].content &&
+    data.candidates[0].content.parts &&
+    data.candidates[0].content.parts[0] &&
+    data.candidates[0].content.parts[0].text
+  );
+}
+
+/* --------------------------------- Gemini --------------------------------- */
+
+function buildBody(system, userText, schema, withThinking) {
+  const generationConfig = {
+    responseMimeType: "application/json",
+    responseSchema: schema,
+    temperature: 0.4,
+  };
+  if (withThinking) generationConfig.thinkingConfig = { thinkingLevel: "low" };
+  return JSON.stringify({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts: [{ text: userText }] }],
+    generationConfig: generationConfig,
+  });
+}
+
+// يستدعي Gemini مع إعادة المحاولة عند الازدحام والتحويل لنموذج آخر، ضمن ميزانية زمنية
+async function callGemini(models, system, userText, schema, budgetMs) {
+  const start = Date.now();
+  const left = () => budgetMs - (Date.now() - start);
+  let last = { ok: false, status: 503, data: {} };
+
+  for (const model of models) {
+    const url =
+      "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent";
+    let withThinking = true;
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (left() < 3000) return last;
+      let r;
+      try {
+        r = await fetchWithTimeout(
+          url,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": process.env.GEMINI_API_KEY,
+            },
+            body: buildBody(system, userText, schema, withThinking),
+          },
+          Math.min(20000, left())
+        );
+      } catch (e) {
+        last = { ok: false, status: 504, data: {} };
+        break;
+      }
+      const data = await r.json().catch(() => ({}));
+      if (r.ok && !data.error) return { ok: true, status: r.status, data: data };
+      last = { ok: false, status: r.status, data: data };
+
+      if (r.status === 401 || r.status === 403) return last;
+      if (r.status === 400 && withThinking) {
+        withThinking = false;
+        continue;
+      }
+      if (r.status === 503 || r.status === 429) {
+        if (attempt < 2) await sleep(1500 * (attempt + 1));
+        continue;
+      }
+      break;
+    }
+  }
+  return last;
+}
+
+function failure(result) {
+  const busy = result.status === 503 || result.status === 429 || result.status === 504;
+  return {
+    status: busy ? 503 : result.status || 500,
+    error: busy
+      ? "الخدمة مزدحمة حالياً، يرجى المحاولة بعد قليل."
+      : (result.data && result.data.error && result.data.error.message) || "خطأ من الخدمة",
+  };
+}
+
+/* ------------------------------ البحث في القرآن ------------------------------ */
+
+function stripTags(s) {
+  return String(s || "").replace(/<[^>]*>/g, "");
+}
+
+async function searchAlquranCloud(term) {
+  const url =
+    "https://api.alquran.cloud/v1/search/" + encodeURIComponent(term) + "/all/quran-simple-clean";
+  const r = await fetchWithTimeout(url, {}, 8000);
+  if (!r.ok) return null;
+  const d = await r.json();
+  const matches = d && d.data && d.data.matches;
+  if (!Array.isArray(matches)) return null;
+  const verses = matches
+    .map((m) => ({
+      surah: Number(m && m.surah && m.surah.number),
+      ayah: Number(m && m.numberInSurah),
+      surahName: (m && m.surah && m.surah.name) || "",
+      text: stripTags(m && m.text),
+    }))
+    .filter((v) => Number.isInteger(v.surah) && Number.isInteger(v.ayah) && v.text);
+  return { count: Number(d.data.count) || verses.length, verses: verses };
+}
+
+async function searchQuranCom(term) {
+  const url =
+    "https://api.quran.com/api/v4/search?q=" + encodeURIComponent(term) + "&size=50&language=ar";
+  const r = await fetchWithTimeout(url, {}, 8000);
+  if (!r.ok) return null;
+  const d = await r.json();
+  const results = d && d.search && d.search.results;
+  if (!Array.isArray(results)) return null;
+  const verses = results
+    .map((x) => {
+      const key = String((x && x.verse_key) || "").split(":");
+      return {
+        surah: Number(key[0]),
+        ayah: Number(key[1]),
+        surahName: "",
+        text: stripTags(x && x.text),
+      };
+    })
+    .filter((v) => Number.isInteger(v.surah) && Number.isInteger(v.ayah) && v.text);
+  return { count: Number(d.search.total_results) || verses.length, verses: verses };
+}
+
+async function searchTerm(term) {
+  for (const fn of [searchAlquranCloud, searchQuranCom]) {
+    try {
+      const r = await fn(term);
+      if (r && r.verses.length) return r;
+    } catch (e) {
+      /* جرّب الواجهة التالية */
+    }
+  }
+  return null;
+}
+
+function spread(arr, n) {
+  if (arr.length <= n) return arr.slice();
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(arr[Math.floor((i * arr.length) / n)]);
+  return out;
+}
+
+// يختار آيات متنوعة من الألفاظ المختلفة ومن سور مختلفة
+function pickVerses(perTerm, max) {
+  const per = Math.max(2, Math.ceil(max / Math.max(1, perTerm.length)) * 2);
+  const lists = perTerm.map((t) => spread(t.verses, per));
+  const chosen = [];
+  const seen = new Set();
+  const perSurah = {};
+  for (let i = 0; chosen.length < max; i++) {
+    let any = false;
+    for (const list of lists) {
+      if (i >= list.length) continue;
+      any = true;
+      const v = list[i];
+      const key = v.surah + ":" + v.ayah;
+      if (seen.has(key) || (perSurah[v.surah] || 0) >= 2) continue;
+      seen.add(key);
+      perSurah[v.surah] = (perSurah[v.surah] || 0) + 1;
+      chosen.push(v);
+      if (chosen.length >= max) break;
+    }
+    if (!any) break;
+  }
+  return chosen;
+}
+
+async function fetchUthmani(surah, ayah) {
+  try {
+    const r = await fetchWithTimeout(
+      "https://api.alquran.cloud/v1/ayah/" + surah + ":" + ayah + "/quran-uthmani",
+      {},
+      6000
+    );
+    if (!r.ok) return null;
+    const d = await r.json();
+    if (!d || !d.data || !d.data.text) return null;
+    return { text: d.data.text, surahName: (d.data.surah && d.data.surah.name) || "" };
+  } catch (e) {
+    return null;
+  }
+}
+
+/* ------------------------- المسار الجديد: بحث ثم تحليل ------------------------- */
+
+async function searchFlow(text, termsResult) {
+  const feeling = clean(termsResult.feeling, 200) || "";
+  const rawTerms = Array.isArray(termsResult.terms) ? termsResult.terms : [];
+  const terms = [];
+  for (const t of rawTerms) {
+    const w = clean(t, 30).replace(/^ال(?=.{3,})/, "");
+    if (w.length >= 3 && !terms.includes(w)) terms.push(w);
+    if (terms.length >= MAX_TERMS) break;
+  }
+  if (!terms.length) return null;
+
+  const found = await Promise.all(terms.map((t) => searchTerm(t).then((r) => ({ term: t, r: r }))));
+  const perTerm = found
+    .filter((f) => f.r && f.r.verses.length)
+    .map((f) => ({ term: f.term, count: f.r.count, verses: f.r.verses }));
+  if (!perTerm.length) return null;
+
+  const pool = pickVerses(perTerm, POOL_SIZE);
+  if (pool.length < MIN_POOL) return null;
+
+  const lines = pool.map(
+    (v, i) =>
+      "[" + (i + 1) + "] (سورة رقم " + v.surah + "، آية " + v.ayah + ") " + v.text.slice(0, 300)
+  );
+  const prompt =
+    "شعور المستخدم أو فكرته: " + text + "\n" +
+    "وصف مختصر: " + feeling + "\n" +
+    "الألفاظ التي بُحث عنها في القرآن وعدد مواضعها: " +
+    perTerm.map((t) => t.term + " (" + t.count + ")").join("، ") + "\n" +
+    "الآيات (استعمل أرقامها فقط):\n" + lines.join("\n");
+
+  const result = await callGemini(MAIN_MODELS, ANALYSIS_INSTRUCTION, prompt, ANALYSIS_SCHEMA, 28000);
+  if (!result.ok) return { failed: result };
+
+  const r = parseModelJson(textOf(result.data));
+  if (r && r.crisis === true) return { reply: { crisis: true, message: CRISIS_MESSAGE } };
+  if (r && r.in_scope === false) {
+    return { reply: { in_scope: false, message: clean(r.message, 600) || DEFAULT_OOS } };
+  }
+  if (!r || !Array.isArray(r.findings)) return null;
+
+  // التحقق من الأرقام المذكورة وتصحيح الوسوم
+  const findings = [];
+  const citedKeys = [];
+  for (const f of r.findings.slice(0, 5)) {
+    const ids = (Array.isArray(f.verse_ids) ? f.verse_ids : [])
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n >= 1 && n <= pool.length);
+    const uniqueIds = ids.filter((n, i) => ids.indexOf(n) === i).slice(0, 3);
+    let kind = f.kind === "منطوق" ? "منطوق" : "مستنبط";
+    if (kind === "منطوق" && !uniqueIds.length) kind = "مستنبط";
+    const textOut = clean(f.text, 700);
+    if (!textOut) continue;
+    const refs = uniqueIds.map((n) => pool[n - 1].surah + ":" + pool[n - 1].ayah);
+    refs.forEach((k) => {
+      if (!citedKeys.includes(k)) citedKeys.push(k);
+    });
+    findings.push({ kind: kind, text: textOut, refs: refs });
+  }
+  if (!findings.length) return null;
+
+  // نص الآيات المعروضة بالرسم العثماني
+  const verses = {};
+  await Promise.all(
+    citedKeys.slice(0, 8).map(async (k) => {
+      const parts = k.split(":");
+      const surah = Number(parts[0]);
+      const ayah = Number(parts[1]);
+      const base = pool.find((v) => v.surah === surah && v.ayah === ayah);
+      const u = await fetchUthmani(surah, ayah);
+      verses[k] = {
+        surah: (u && u.surahName) || (base && base.surahName) || "سورة " + surah,
+        ayah: ayah,
+        text: (u && u.text) || (base && base.text) || "",
+      };
+    })
+  );
+
+  return {
+    reply: {
+      in_scope: true,
+      mode: "search",
+      feeling: feeling,
+      terms: perTerm.map((t) => ({ term: t.term, count: t.count })),
+      book: bookEntries(perTerm.map((t) => t.term)),
+      opening: clean(r.opening, 500),
+      map_note: clean(r.map_note, 700),
+      flaw: clean(r.flaw, 700),
+      findings: findings,
+      verses: verses,
+      solution: clean(r.solution, 900),
+      step: clean(r.step, 500),
+      dua: clean(r.dua, 300),
+    },
+  };
+}
+
+/* --------------------- المسار الاحتياطي: الطريقة السابقة --------------------- */
+
+async function verifiedVerse(v) {
+  const surah = Number(v && v.surah);
+  const ayah = Number(v && v.ayah);
+  const start = skeleton(v && v.starts_with);
+  if (!Number.isInteger(surah) || !Number.isInteger(ayah)) return null;
+  if (surah < 1 || surah > 114 || ayah < 1 || ayah > 300) return null;
+  if (start.length < 4) return null;
+  try {
+    const res = await fetchWithTimeout(
+      "https://api.alquran.cloud/v1/ayah/" + surah + ":" + ayah + "/quran-uthmani",
+      {},
+      6000
+    );
+    if (!res.ok) return null;
+    const d = await res.json();
+    const t = d && d.data && d.data.text;
+    if (!t || !skeleton(t).includes(start)) return null;
+    return {
+      text: t,
+      surah: (d.data.surah && d.data.surah.name) || "",
+      ayah: d.data.numberInSurah || ayah,
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+async function classicFlow(text) {
+  const result = await callGemini(
+    MAIN_MODELS,
+    CLASSIC_INSTRUCTION,
+    "فكرة المستخدم أو شعوره هو: " + text,
+    CLASSIC_SCHEMA,
+    30000
+  );
+  if (!result.ok) return { failed: result };
+  const r = parseModelJson(textOf(result.data));
+  if (!r) return { parseError: true };
+
+  if (r.crisis === true) return { reply: { crisis: true, message: CRISIS_MESSAGE } };
+  if (r.in_scope === false) {
+    return {
+      reply: {
+        in_scope: false,
+        message:
+          clean(r.message, 600) ||
+          "هذا التطبيق مخصص لتصحيح المفاهيم من منظور إسلامي. جرّب أن تكتب الفكرة أو التصور الذي يشغلك.",
+      },
+    };
+  }
+  const refs = Array.isArray(r.verses) ? r.verses.slice(0, 2) : [];
+  const verses = (await Promise.all(refs.map(verifiedVerse))).filter(Boolean);
+  return {
+    reply: {
+      in_scope: true,
+      mode: "classic",
+      flaw: clean(r.flaw),
+      criterion: clean(r.criterion),
+      verses: verses,
+      correction: clean(r.correction),
+      step: clean(r.step),
+    },
+  };
+}
+
+/* ---------------------------------- المعالج ---------------------------------- */
+
+module.exports = async function handler(req, res) {
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  const text = req.body && req.body.text;
+  if (typeof text !== "string" || !text.trim()) {
+    return res.status(400).json({ error: "النص فارغ" });
+  }
+  if (text.length > MAX_INPUT_CHARS) {
+    return res.status(400).json({ error: "النص طويل جداً" });
+  }
+  if (!process.env.GEMINI_API_KEY) {
+    return res.status(500).json({ error: "المفتاح غير مضبوط على الخادم" });
+  }
+
+  try {
+    // فحص محلي للخطر قبل أي شيء
+    if (CRISIS_RE.test(text)) {
+      return res.status(200).json({ reply: { crisis: true, message: CRISIS_MESSAGE } });
+    }
+
+    let flow = null;
+    const local = localTerms(text);
+
+    if (local) {
+      // جدول محلي: بلا استدعاء نموذج للفهم
+      flow = await searchFlow(text, local);
+    } else {
+      // الخطوة 1: نموذج سريع يفهم الشعور ويستخرج الألفاظ
+      const step1 = await callGemini(
+        FAST_MODELS,
+        TERMS_INSTRUCTION,
+        "فكرة المستخدم أو شعوره هو: " + text,
+        TERMS_SCHEMA,
+        12000
+      );
+      if (step1.ok) {
+        const t = parseModelJson(textOf(step1.data));
+        if (t) {
+          if (t.crisis === true) {
+            return res.status(200).json({ reply: { crisis: true, message: CRISIS_MESSAGE } });
+          }
+          if (t.in_scope === false) {
+            return res.status(200).json({
+              reply: { in_scope: false, message: clean(t.message, 600) || DEFAULT_OOS },
+            });
+          }
+          flow = await searchFlow(text, t);
+        }
+      } else if (step1.status === 401 || step1.status === 403) {
+        const f = failure(step1);
+        return res.status(f.status).json({ error: f.error });
+      }
+    }
+
+    if (flow && flow.failed) {
+      const f = failure(flow.failed);
+      return res.status(f.status).json({ error: f.error });
+    }
+    if (flow && flow.reply) return res.status(200).json({ reply: flow.reply });
+
+    // احتياطي: الطريقة السابقة إن تعذّر البحث
+    const classic = await classicFlow(text);
+    if (classic.failed) {
+      const f = failure(classic.failed);
+      return res.status(f.status).json({ error: f.error });
+    }
+    if (classic.parseError) {
+      return res.status(502).json({ error: "تعذر فهم رد الخدمة، حاول مرة أخرى" });
+    }
+    return res.status(200).json({ reply: classic.reply });
+  } catch (e) {
+    return res.status(500).json({ error: "تعذر الاتصال بالخدمة" });
+  }
+};
